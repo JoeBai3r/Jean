@@ -2,13 +2,13 @@ import React, { useEffect, useState } from "react";
 import { Box, Text, useApp, useInput, useStdin, useStdout } from "ink";
 import chalk from "chalk";
 import {
-  decideFromReply,
   listPlanRecords,
   pendingFile,
   writeDecision,
+  PlanDecision,
   PlanRecord,
 } from "../lib/plans";
-import { PlanStep } from "../schema";
+import { Architecture, ArchitectureComponent, PlanStep } from "../schema";
 import * as fs from "fs";
 
 interface DashboardProps {
@@ -28,8 +28,26 @@ const MUTED = "#7d84ad";
 const PENDING_COLOR = "#facc15";
 const APPROVED_COLOR = "#4ade80";
 const REJECTED_COLOR = "#f87171";
+const RUN_COLOR = "#7dd3fc";
 const BANNER_BG = "#2b3470";
 const BG = "#10173a";
+
+// Color coding for plan step actions — create/delete read as green/red
+// diffs, edit as yellow, run as blue.
+const ACTION_COLORS: Record<string, string> = {
+  create: APPROVED_COLOR,
+  edit: PENDING_COLOR,
+  delete: REJECTED_COLOR,
+  run: RUN_COLOR,
+};
+
+// Color coding for architecture component types.
+const COMPONENT_TYPE_COLORS: Record<string, string> = {
+  new: APPROVED_COLOR,
+  existing: PURPLE_DIM,
+  external: PENDING_COLOR,
+  removed: REJECTED_COLOR,
+};
 
 const LOGO = [
   "     ██╗███████╗ █████╗ ███╗   ██╗",
@@ -84,6 +102,20 @@ function center(s: string, width: number): string {
   const len = visibleLength(s);
   if (len >= width) return s;
   return " ".repeat(Math.floor((width - len) / 2)) + s;
+}
+
+/**
+ * Centers text within an exact width, padding both sides so the result is
+ * always `width` visible characters — unlike `center`, which only pads on
+ * the left. Needed for box content lines that must line up with borders.
+ */
+function centerFixed(s: string, width: number): string {
+  const len = visibleLength(s);
+  if (len >= width) return s;
+  const totalPad = width - len;
+  const left = Math.floor(totalPad / 2);
+  const right = totalPad - left;
+  return " ".repeat(left) + s + " ".repeat(right);
 }
 
 /**
@@ -168,8 +200,9 @@ function renderStepLine(step: PlanStep, width: number): string[] {
       ? ` (depends on: ${step.depends_on.join(", ")})`
       : "";
   const full = `[${step.id}] (${step.action}, ${step.complexity}) ${step.description}${targetSuffix}${depsSuffix}`;
+  const color = ACTION_COLORS[step.action] ?? TEXT;
   return wrapText(full, width - 4).map((l, i) =>
-    chalk.hex(TEXT)(i === 0 ? `  ${l}` : `    ${l}`)
+    chalk.hex(color)(i === 0 ? `  ${l}` : `    ${l}`)
   );
 }
 
@@ -180,6 +213,128 @@ function renderBulletList(items: string[], width: number, color: string): string
       lines.push(chalk.hex(color)(i === 0 ? `  - ${l}` : `    ${l}`));
     }
   }
+  return lines;
+}
+
+function typeBadge(type: string): string {
+  const color = COMPONENT_TYPE_COLORS[type] ?? MUTED;
+  return chalk.hex(color)(`[${type}]`);
+}
+
+/**
+ * Draws each component as a small colored box (colored by its
+ * new/existing/external/removed type), stacked top-to-bottom in the order
+ * given and connected by arrows labeled with the relationship between
+ * adjacent components, if any. Relationships not captured by the main
+ * chain are listed afterwards as "Other connections".
+ */
+function renderArchitectureDiagram(arch: Architecture, width: number): string[] {
+  const lines: string[] = [];
+  const innerWidth = width - 4;
+  const byId = new Map(arch.components.map((c) => [c.id, c]));
+
+  const longest = Math.max(
+    ...arch.components.map((c) => Math.max(c.label.length, `(${c.type})`.length))
+  );
+  // boxInner is the width between the two border characters, including the
+  // 1-space padding on each side added by box() below.
+  const boxInner = Math.max(16, Math.min(innerWidth - 4, longest + 4));
+  const boxWidth = boxInner + 2;
+  const leftPad = " ".repeat(Math.max(0, Math.floor((innerWidth - boxWidth) / 2)));
+  const connectorCol = Math.floor(boxWidth / 2);
+  const connectorPad = " ".repeat(connectorCol);
+
+  function box(c: ArchitectureComponent): string[] {
+    const color = COMPONENT_TYPE_COLORS[c.type] ?? MUTED;
+    const c_ = chalk.hex(color);
+    const top = c_("┌" + "─".repeat(boxInner) + "┐");
+    const bottom = c_("└" + "─".repeat(boxInner) + "┘");
+    const labelLine =
+      c_("│ ") + chalk.bold.hex(color)(centerFixed(c.label, boxInner - 2)) + c_(" │");
+    const typeLine = c_("│ ") + c_(centerFixed(`(${c.type})`, boxInner - 2)) + c_(" │");
+    return [top, labelLine, typeLine, bottom];
+  }
+
+  const used = new Set<number>();
+
+  for (let i = 0; i < arch.components.length; i++) {
+    for (const l of box(arch.components[i])) {
+      lines.push(leftPad + l);
+    }
+
+    if (i < arch.components.length - 1) {
+      const next = arch.components[i + 1];
+      const relIdx = arch.relationships.findIndex(
+        (r, idx) =>
+          !used.has(idx) &&
+          ((r.from === arch.components[i].id && r.to === next.id) ||
+            (r.from === next.id && r.to === arch.components[i].id))
+      );
+
+      let arrow = "▼";
+      let label = "";
+      if (relIdx >= 0) {
+        used.add(relIdx);
+        const rel = arch.relationships[relIdx];
+        // Point the arrow toward whichever component is the relationship's
+        // "to" side, regardless of stacking order.
+        arrow = rel.from === next.id ? "▲" : "▼";
+        label = rel.label;
+      }
+
+      const connector = label ? `│  ${label}` : "│";
+      lines.push(leftPad + connectorPad + chalk.hex(MUTED)(connector));
+      lines.push(leftPad + connectorPad + chalk.hex(MUTED)(arrow));
+    }
+  }
+
+  const extra = arch.relationships.filter((_, idx) => !used.has(idx));
+  if (extra.length > 0) {
+    lines.push("");
+    lines.push(chalk.bold.hex(PURPLE)("Other connections"));
+    for (const rel of extra) {
+      const fromLabel = byId.get(rel.from)?.label ?? rel.from;
+      const toLabel = byId.get(rel.to)?.label ?? rel.to;
+      for (const l of wrapText(`${fromLabel} → ${toLabel}  ${rel.label}`, innerWidth - 4)) {
+        lines.push(chalk.hex(TEXT)(`  ${l}`));
+      }
+    }
+  }
+
+  return lines;
+}
+
+function renderArchitecture(arch: Architecture, width: number): string[] {
+  const lines: string[] = [];
+
+  lines.push(chalk.bold.hex(PURPLE)("Architecture"));
+  for (const l of wrapText(arch.summary, width - 6)) {
+    lines.push(chalk.hex(TEXT)(`  ${l}`));
+  }
+
+  if (arch.components.length > 0) {
+    lines.push("");
+    lines.push(chalk.bold.hex(PURPLE)("Components"));
+    for (const c of arch.components) {
+      const color = COMPONENT_TYPE_COLORS[c.type] ?? MUTED;
+      lines.push(`  ${typeBadge(c.type)} ${chalk.bold.hex(color)(c.label)} (${c.id})`);
+      for (const l of wrapText(c.description, width - 8)) {
+        lines.push(chalk.hex(MUTED)(`      ${l}`));
+      }
+    }
+
+    lines.push("");
+    lines.push(...renderArchitectureDiagram(arch, width));
+  }
+
+  if (arch.boundary) {
+    lines.push("");
+    lines.push(chalk.bold.hex(PURPLE)("Boundary"));
+    for (const l of wrapText(arch.boundary, width - 6)) {
+      lines.push(chalk.hex(TEXT)(`  ${l}`));
+    }
+  }
+
   return lines;
 }
 
@@ -199,6 +354,11 @@ function renderCard(record: PlanRecord, width: number): string[] {
     lines.push("");
     lines.push(chalk.bold.hex(PURPLE)("Assumptions"));
     lines.push(...renderBulletList(record.plan.assumptions, width, TEXT));
+  }
+
+  if (record.plan.architecture) {
+    lines.push("");
+    lines.push(...renderArchitecture(record.plan.architecture, width));
   }
 
   lines.push("");
@@ -233,28 +393,61 @@ function renderCard(record: PlanRecord, width: number): string[] {
   return boxLines(lines, color, width);
 }
 
-function renderInputBox(reply: string, status: string | null, width: number): string[] {
+type DecisionMode = "choice" | "reject-reason";
+type DecisionOption = "approve" | "reject";
+
+function renderInputBox(
+  mode: DecisionMode,
+  selected: DecisionOption,
+  reply: string,
+  status: string | null,
+  width: number
+): string[] {
   const inner = width - 4;
   const lines: string[] = [];
 
-  lines.push(chalk.hex(PURPLE_DIM).bgHex(BANNER_BG)(" ✎ Your reply "));
+  lines.push(chalk.hex(PURPLE_DIM).bgHex(BANNER_BG)(" Review this plan "));
   lines.push("");
 
-  const wrapped = wrapText(`> ${reply}`, inner);
-  wrapped.forEach((l, i) => {
-    if (i === wrapped.length - 1) {
-      lines.push(chalk.hex(TEXT)(l) + chalk.hex(PURPLE)("█"));
-    } else {
-      lines.push(chalk.hex(TEXT)(l));
+  const optionLine = (
+    option: DecisionOption,
+    label: string,
+    key: string,
+    color: string
+  ): string => {
+    if (selected === option) {
+      return `  ${chalk.bold.hex(color)(`❯ ${label}`)} ${chalk.hex(color)(`[${key}]`)}`;
     }
-  });
+    return `    ${chalk.hex(MUTED)(label)} ${chalk.hex(MUTED)(`[${key}]`)}`;
+  };
+  lines.push(optionLine("approve", "Approve", "a", APPROVED_COLOR));
+  lines.push(optionLine("reject", "Reject", "r", REJECTED_COLOR));
 
-  lines.push("");
-  for (const l of wrapText(
-    'Type "approve" and press Enter to proceed, or describe what to change and press Enter to revise.',
-    inner
-  )) {
-    lines.push(chalk.hex(MUTED)(l));
+  if (mode === "reject-reason") {
+    lines.push("");
+    lines.push(chalk.hex(REJECTED_COLOR)("What should change?"));
+
+    const wrapped = wrapText(`> ${reply}`, inner);
+    wrapped.forEach((l, i) => {
+      if (i === wrapped.length - 1) {
+        lines.push(chalk.hex(TEXT)(l) + chalk.hex(PURPLE)("█"));
+      } else {
+        lines.push(chalk.hex(TEXT)(l));
+      }
+    });
+
+    lines.push("");
+    for (const l of wrapText("Press Enter to send, or Esc to go back.", inner)) {
+      lines.push(chalk.hex(MUTED)(l));
+    }
+  } else {
+    lines.push("");
+    for (const l of wrapText(
+      "↑/↓ to choose, Enter to confirm — or press a to approve / r to reject.",
+      inner
+    )) {
+      lines.push(chalk.hex(MUTED)(l));
+    }
   }
 
   if (status) {
@@ -264,7 +457,7 @@ function renderInputBox(reply: string, status: string | null, width: number): st
     }
   }
 
-  return boxLines(lines, PURPLE, width);
+  return boxLines(lines, mode === "reject-reason" ? REJECTED_COLOR : PURPLE, width);
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({ repoRoot, sessionId }) => {
@@ -273,6 +466,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ repoRoot, sessionId }) => 
   const { stdout } = useStdout();
   const [records, setRecords] = useState<PlanRecord[]>([]);
   const [reply, setReply] = useState("");
+  const [decisionMode, setDecisionMode] = useState<DecisionMode>("choice");
+  const [selected, setSelected] = useState<DecisionOption>("approve");
   const [status, setStatus] = useState<string | null>(null);
   const [pinned, setPinned] = useState(true);
   const [scrollTop, setScrollTop] = useState(0);
@@ -291,6 +486,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ repoRoot, sessionId }) => 
         if (prevPendingId !== nextPendingId) {
           setReply("");
           setStatus(null);
+          setDecisionMode("choice");
+          setSelected("approve");
         }
         return next;
       });
@@ -337,7 +534,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ repoRoot, sessionId }) => 
   }
 
   if (pending && isRawModeSupported) {
-    contentLines.push(...renderInputBox(reply, status, columns));
+    contentLines.push(...renderInputBox(decisionMode, selected, reply, status, columns));
     contentLines.push("");
   }
 
@@ -363,7 +560,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ repoRoot, sessionId }) => 
     statusBar =
       "Watching .jean/plans/ — this window stays open for the rest of the session.";
   } else if (pending) {
-    statusBar = "↑/↓ or Page Up/Down to scroll. Press Ctrl+C to close this window.";
+    statusBar =
+      decisionMode === "choice"
+        ? "↑/↓ to choose, Enter to confirm (a/r shortcuts work too). Page Up/Down to scroll."
+        : "Type your reason, Enter to send, Esc to go back.";
   } else {
     statusBar = "Watching .jean/plans/. Press q (or Ctrl+C) to close this window.";
   }
@@ -381,6 +581,29 @@ export const Dashboard: React.FC<DashboardProps> = ({ repoRoot, sessionId }) => 
     if (next >= maxStart) setPinned(true);
   };
 
+  const approve = (): void => {
+    const decision: PlanDecision = {
+      approved: true,
+      decided_at: new Date().toISOString(),
+    };
+    writeDecision(repoRoot, sessionId, pending!.id, decision);
+    fs.rmSync(pendingFile(repoRoot, sessionId), { force: true });
+    setStatus("Approved — sending to Claude...");
+  };
+
+  const reject = (): void => {
+    const trimmed = reply.trim();
+    const decision: PlanDecision = {
+      approved: false,
+      reason: trimmed || "the user rejected the plan.",
+      decided_at: new Date().toISOString(),
+    };
+    writeDecision(repoRoot, sessionId, pending!.id, decision);
+    fs.rmSync(pendingFile(repoRoot, sessionId), { force: true });
+    setStatus("Rejection sent — sending to Claude...");
+    setReply("");
+  };
+
   useInput(
     (input, key) => {
       if (key.ctrl && input === "c") {
@@ -389,13 +612,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ repoRoot, sessionId }) => 
         return;
       }
 
-      if (key.upArrow || key.pageUp) {
-        scrollUp(key.pageUp ? viewportHeight : 1);
+      if (key.pageUp) {
+        scrollUp(viewportHeight);
         return;
       }
 
-      if (key.downArrow || key.pageDown) {
-        scrollDown(key.pageDown ? viewportHeight : 1);
+      if (key.pageDown) {
+        scrollDown(viewportHeight);
         return;
       }
 
@@ -414,6 +637,75 @@ export const Dashboard: React.FC<DashboardProps> = ({ repoRoot, sessionId }) => 
         return;
       }
 
+      if (pending && isRawModeSupported) {
+        if (!pinned) setPinned(true);
+
+        if (decisionMode === "choice") {
+          // Up/down (like a Claude Code y/n prompt) move the selection
+          // between Approve and Reject — there are only two options, so
+          // either direction toggles.
+          if (key.upArrow || key.downArrow) {
+            setSelected((s) => (s === "approve" ? "reject" : "approve"));
+            return;
+          }
+          if (key.return) {
+            if (selected === "approve") {
+              approve();
+            } else {
+              setDecisionMode("reject-reason");
+              setReply("");
+            }
+            return;
+          }
+          if (input === "a" || input === "A") {
+            setSelected("approve");
+            approve();
+            return;
+          }
+          if (input === "r" || input === "R") {
+            setSelected("reject");
+            setDecisionMode("reject-reason");
+            setReply("");
+            return;
+          }
+          if (key.escape) {
+            exit();
+            process.exit(0);
+          }
+          return;
+        }
+
+        // decisionMode === "reject-reason" — typing a reason, with the
+        // Approve/Reject list still visible above so Esc can back out.
+        if (key.escape) {
+          setDecisionMode("choice");
+          setReply("");
+          return;
+        }
+        if (key.return) {
+          reject();
+          return;
+        }
+        if (key.backspace || key.delete) {
+          setReply((r) => r.slice(0, -1));
+          return;
+        }
+        if (input && !key.ctrl && !key.meta) {
+          setReply((r) => r + input);
+        }
+        return;
+      }
+
+      if (key.upArrow) {
+        scrollUp(1);
+        return;
+      }
+
+      if (key.downArrow) {
+        scrollDown(1);
+        return;
+      }
+
       // Any other key returns to the live view at the bottom.
       if (!pinned) setPinned(true);
 
@@ -422,35 +714,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ repoRoot, sessionId }) => 
           exit();
           process.exit(0);
         }
-        return;
-      }
-
-      if (key.escape) {
-        exit();
-        process.exit(0);
-        return;
-      }
-
-      if (key.return) {
-        const decision = decideFromReply(reply);
-        writeDecision(repoRoot, sessionId, pending.id, decision);
-        fs.rmSync(pendingFile(repoRoot, sessionId), { force: true });
-        setStatus(
-          decision.approved
-            ? "Approved — sending to Claude..."
-            : "Rejection sent — sending to Claude..."
-        );
-        setReply("");
-        return;
-      }
-
-      if (key.backspace || key.delete) {
-        setReply((r) => r.slice(0, -1));
-        return;
-      }
-
-      if (input && !key.ctrl && !key.meta) {
-        setReply((r) => r + input);
       }
     },
     { isActive: Boolean(isRawModeSupported) }

@@ -21,26 +21,51 @@ Schema:
     "complexity": "low" | "medium" | "high"
   }],
   "files_untouched": string[],
-  "questions": string[]
+  "questions": string[],
+  "architecture": {
+    "summary": string,
+    "components": [{
+      "id": string,
+      "label": string,
+      "type": "new" | "existing" | "external" | "removed",
+      "description": string
+    }],
+    "relationships": [{
+      "from": string,
+      "to": string,
+      "label": string,
+      "type": "sync" | "async" | "data"
+    }],
+    "boundary": string
+  } | null
 }
+
+Include "architecture" whenever the task involves a structural or
+architectural change (new services, components, data flow, or
+integrations). Set it to null for small, purely local changes (e.g. a
+one-line bugfix) where a diagram would add no value.
 `;
 
-interface HookEntry {
+export interface HookEntry {
   type: string;
   command: string;
   timeout: number;
 }
 
-interface HookMatcherGroup {
+export interface HookMatcherGroup {
   matcher: string;
   hooks: HookEntry[];
 }
 
-interface ClaudeSettings {
+export interface ClaudeSettings {
   hooks?: {
     [event: string]: HookMatcherGroup[] | undefined;
   };
   [key: string]: unknown;
+}
+
+export function interceptScriptPath(cwd: string): string {
+  return path.join(cwd, ".jean", "hooks", "intercept.sh");
 }
 
 export function runInit(cwd: string): void {
@@ -82,7 +107,7 @@ export function runInit(cwd: string): void {
   const packageDist = path.resolve(__dirname, "..");
   const hookDispatcherPath = path.join(packageDist, "hooks", "index.js");
 
-  const interceptPath = path.join(hooksDir, "intercept.sh");
+  const interceptPath = interceptScriptPath(cwd);
   const interceptScript = `#!/bin/bash
 exec node "${hookDispatcherPath}" "${cwd}"
 `;
