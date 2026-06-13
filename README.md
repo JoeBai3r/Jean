@@ -8,13 +8,23 @@ Plan-first workflow tooling for Claude Code.
 
 ## Install
 
+Jean isn't published to the npm registry yet, so install it from source:
+
 ```bash
-npm install -g jean
+git clone https://github.com/JoeBai3r/Jean.git
+cd Jean
+npm install
+npm run build
+npm link
 ```
+
+`npm link` makes the `jean` command available globally (backed by this
+checkout). To update later, `git pull && npm run build` inside the
+checkout is enough — no need to re-link.
 
 ## Usage
 
-Inside any repository:
+Inside any repository you want Jean to manage:
 
 ```bash
 jean init
@@ -55,12 +65,14 @@ Claude produces a plan JSON and stops (as instructed)
 Stop hook fires
   → dispatcher reads the transcript, extracts the last assistant message,
     and looks for JSON matching PlanSchema (src/schema.ts)
-  → if found, writes the plan to .jean/plans/<id>.json and
-    .jean/plans/pending.json
+  → if found, writes the plan to .jean/plans/<sessionId>/<id>.json and
+    .jean/plans/<sessionId>/pending.json
   → the dispatcher launches a persistent dashboard TUI in a new terminal
-    window (kitty, etc.), if one isn't already running for this repo
-    (tracked via .jean/plans/dashboard.pid). It polls
-    .jean/plans/ and shows the full pending plan plus recent history.
+    window (kitty, etc.), if one isn't already running for this session
+    (tracked via .jean/plans/<sessionId>/dashboard.pid). It polls
+    .jean/plans/<sessionId>/ and shows the full pending plan plus recent
+    history for that session only — a fresh (non `--resume`) Claude
+    session starts with no prior plan history, even in the same repo.
   → the hook then waits (polling, up to ~580s) for a decision to be
     recorded for this plan
         │
@@ -68,7 +80,7 @@ Stop hook fires
 User types a reply directly in the dashboard window:
   - "approve" / "yes" / "y" / "lgtm" / "go ahead" / "proceed" → approved
   - anything else → rejection, with the typed text as the reason
-  → the dashboard writes .jean/plans/<id>.decision.json and
+  → the dashboard writes .jean/plans/<sessionId>/<id>.decision.json and
     consumes pending.json
         │
         ▼
@@ -92,13 +104,11 @@ the same way.
 jean review
 ```
 
-Run inside a repo that's been `jean init`-ed to browse all plans
-recorded in `.jean/plans/` along with their approve/reject decisions.
-Use ↑/↓ (or j/k) to navigate and `q` to quit.
-
-This is separate from the dashboard window, which only ever shows the
-current pending plan and recent history (read-only aside from the reply
-field for the pending plan).
+Run inside a repo that's been `jean init`-ed to open the dashboard in a
+new terminal window for the most recently active session, showing all
+plans recorded in `.jean/plans/<sessionId>/` along with their
+approve/reject decisions. Scroll with ↑/↓, Page Up/Down, or your mouse
+wheel; press `q` (or Ctrl+C) to close the window.
 
 ## Status
 
@@ -106,7 +116,6 @@ The plan JSON schema/wording and the interceptor's enrichment text are
 placeholders for now:
 
 - `src/lib/prompts.ts` — enrichment / approval / rejection text
-- `src/lib/format.ts` — plain-text plan rendering
 - `src/schema.ts` — `PlanSchema` (zod)
 
 `status` and other CLI commands are not yet implemented.
