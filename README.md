@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="jean-logo.svg" alt="Jean" width="500" />
+</p>
+
 # Jean
 
 Plan-first workflow tooling for Claude Code.

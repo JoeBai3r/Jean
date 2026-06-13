@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="824" height="372" viewBox="0 0 824 372" font-family="'Cascadia Code','Fira Code','DejaVu Sans Mono',monospace">
+  <defs>
+    <linearGradient id="jeanGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d8cdff"/>
+      <stop offset="50%" stop-color="#b39dff"/>
+      <stop offset="100%" stop-color="#8b7fc7"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Dark blue panel, mirroring the Ink dashboard's bordered header -->
+  <rect x="10" y="10" width="804" height="352" rx="18" fill="#10173a" stroke="#b39dff" stroke-width="3"/>
+
+  <!-- Block-letter "JEAN" -->
+  <rect x="118" y="34" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="146" y="34" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="174" y="34" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="146" y="62" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="146" y="90" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="146" y="118" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="146" y="146" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="34" y="174" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="146" y="174" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="34" y="202" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="146" y="202" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="62" y="230" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="90" y="230" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="118" y="230" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="230" y="34" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="258" y="34" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="286" y="34" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="314" y="34" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="342" y="34" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="370" y="34" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="230" y="62" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="230" y="90" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="230" y="118" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="258" y="118" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="286" y="118" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="314" y="118" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="342" y="118" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="230" y="146" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="230" y="174" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="230" y="202" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="230" y="230" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="258" y="230" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="286" y="230" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="314" y="230" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="342" y="230" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="370" y="230" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="454" y="34" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="482" y="34" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="510" y="34" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="538" y="34" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="426" y="62" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="566" y="62" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="426" y="90" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="566" y="90" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="426" y="118" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="566" y="118" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="426" y="146" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="454" y="146" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="482" y="146" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="510" y="146" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="538" y="146" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="566" y="146" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="426" y="174" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="566" y="174" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="426" y="202" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="566" y="202" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="426" y="230" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="566" y="230" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="622" y="34" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="762" y="34" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="622" y="62" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="650" y="62" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="762" y="62" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="622" y="90" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="650" y="90" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="762" y="90" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="622" y="118" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="678" y="118" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="762" y="118" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="622" y="146" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="706" y="146" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="762" y="146" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="622" y="174" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="706" y="174" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="762" y="174" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="622" y="202" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="734" y="202" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="762" y="202" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="622" y="230" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="734" y="230" width="28" height="28" fill="url(#jeanGradient)"/>
+  <rect x="762" y="230" width="28" height="28" fill="url(#jeanGradient)"/>
+
+  <!-- "Plan review dashboard" banner, mirroring the dashboard header -->
+  <rect x="262" y="282" width="300" height="56" rx="6" fill="#2b3470"/>
+  <text x="50%" y="317" text-anchor="middle" font-size="22" fill="#8b7fc7">Plan review dashboard</text>
+</svg>
